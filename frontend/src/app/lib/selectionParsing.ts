@@ -28,7 +28,12 @@ export function readPdfSelection(): PdfSelection | null {
 
   if (!pageElement) return null;
 
-  const pageNumber = Number(pageElement.getAttribute("data-page-number"));
+  // A scanned page is a one-page PDF, so prefer the page number of the
+  // document page it stands in for.
+  const pageNumber = Number(
+    pageElement.closest("[data-source-page]")?.getAttribute("data-source-page") ??
+      pageElement.getAttribute("data-page-number")
+  );
   const pageRect = pageElement.getBoundingClientRect();
   const selectionRect = range.getBoundingClientRect();
 
@@ -70,40 +75,37 @@ export function entriesForMode(text: string, mode: SelectionMode): string[] {
   return mode === "bulk" ? parseBulkSelection(text) : [text.trim()];
 }
 
-/** Adds entries to the list, skipping duplicates already on the same page. */
-export function appendNewSelections(
-  existing: TextSelection[],
+export type SourceDocument = { id: string; name: string };
+
+/** Entries read the same when case, spacing and Unicode form match
+ *  (PDFs often store accented letters decomposed). */
+export function duplicateKey(text: string): string {
+  return text.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Builds a selection for each non-empty entry.
+ *
+ * Repeats are kept on purpose: whether a copy has an English pairing is
+ * only known when the selections are processed, and that decides which
+ * duplicate is dropped. Dropping one here could discard the paired copy.
+ */
+export function createSelections(
   entries: string[],
   pageNumber: number,
-  bbox: number[]
+  bbox: number[],
+  document: SourceDocument
 ): TextSelection[] {
-  const knownTexts = new Set(
-    existing
-      .filter((item) => item.page_number === pageNumber)
-      .map((item) => item.text.toLowerCase())
-  );
-
-  const added: TextSelection[] = [];
-
-  for (const entry of entries) {
-    const text = entry.trim();
-
-    if (!text) continue;
-
-    const key = text.toLowerCase();
-
-    if (knownTexts.has(key)) continue;
-
-    knownTexts.add(key);
-
-    added.push({
+  return entries
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((text) => ({
       selection_id: crypto.randomUUID(),
+      document_id: document.id,
+      document_name: document.name,
       text,
       english: null,
       page_number: pageNumber,
       bbox,
-    });
-  }
-
-  return [...existing, ...added];
+    }));
 }

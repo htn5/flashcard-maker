@@ -188,9 +188,84 @@ def parse_bulk_line(
 
     return [(text, None)]
 
+def vocabulary_key(text: str) -> str:
+    """
+    Identity of a term for duplicate detection.
+
+    Ignores case, surrounding punctuation, repeated whitespace, and Unicode
+    composition: PDFs often store "ế" as e + two combining marks, which
+    looks identical to the single-character form but compares as different.
+    """
+    return unicodedata.normalize("NFC", clean_selection_text(text)).casefold()
+
+
+def deduplicate_vocabulary(
+    vocabulary: list[VocabularyItem],
+) -> list[VocabularyItem]:
+    """
+    Keep one item per Vietnamese term, in order of first appearance.
+
+    If the first occurrence has no English translation but a later one
+    does, the translation is carried over rather than lost.
+    """
+    unique: dict[str, VocabularyItem] = {}
+
+    for item in vocabulary:
+        key = vocabulary_key(item.vietnamese)
+
+        if not key:
+            continue
+
+        kept = unique.get(key)
+
+        if kept is None:
+            unique[key] = item
+        elif not kept.english and item.english:
+            kept.english = item.english
+            kept.translation_status = item.translation_status
+
+    return list(unique.values())
+
+
+def exclude_known_terms(
+    vocabulary: list[VocabularyItem],
+    known_terms: list[str],
+) -> tuple[list[VocabularyItem], int]:
+    """
+    Drop items the client already has a card for, before they are translated.
+
+    An item that arrives with an English translation (an explicit pair, or
+    matched to a nearby English selection) is kept even if the term is
+    known: it costs nothing to translate, and the client can use it to fill
+    in a card that has no English yet.
+
+    Returns the remaining items and how many were dropped.
+    """
+    known = {vocabulary_key(term) for term in known_terms}
+    known.discard("")
+
+    remaining = [
+        item
+        for item in vocabulary
+        if item.english or vocabulary_key(item.vietnamese) not in known
+    ]
+
+    return remaining, len(vocabulary) - len(remaining)
+
+
 def process_selections(
     selections: list[TextSelection],
     selection_mode: str = "individual",
+) -> tuple[list[VocabularyItem], list[TextSelection]]:
+    """Turn selections into unique vocabulary items plus unclassified ones."""
+    vocabulary, unclassified = _build_vocabulary(selections, selection_mode)
+
+    return deduplicate_vocabulary(vocabulary), unclassified
+
+
+def _build_vocabulary(
+    selections: list[TextSelection],
+    selection_mode: str,
 ) -> tuple[list[VocabularyItem], list[TextSelection]]:
     vocabulary = []
     unclassified = []
@@ -329,6 +404,9 @@ def process_selections(
             eng_id = eng["selection"].selection_id
 
             if eng_id in used_english_ids:
+                continue
+
+            if eng["selection"].document_id != viet["selection"].document_id:
                 continue
 
             if eng["selection"].page_number != viet["selection"].page_number:

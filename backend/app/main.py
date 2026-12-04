@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.documents import router as documents_router
 from app.api.vocabulary import router as vocabulary_router
 from app.services.translation.local_translation_service import LocalTranslationService
 
@@ -40,4 +41,5 @@ app.add_middleware(
 async def health_check():
     return {"status": "healthy"}
 
+app.include_router(documents_router)
 app.include_router(vocabulary_router)

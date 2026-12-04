@@ -1,22 +1,33 @@
+import { ACCEPT_ATTRIBUTE } from "../lib/files";
+
 type Props = {
   fileName: string | null;
+  isConverting: boolean;
   onFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
-export default function UploadSection({ fileName, onFileChange }: Props) {
+export default function UploadSection({
+  fileName,
+  isConverting,
+  onFileChange,
+}: Props) {
   return (
     <section className="upload-section">
       <label htmlFor="pdf-upload" className="upload-button">
-        Choose PDF
+        Choose file
       </label>
       <input
         id="pdf-upload"
         type="file"
-        accept=".pdf,application/pdf"
+        accept={ACCEPT_ATTRIBUTE}
         onChange={onFileChange}
         hidden
       />
-      <span className="file-name">{fileName ?? "No document selected"}</span>
+      <span className="file-name" aria-live="polite">
+        {isConverting
+          ? `Converting ${fileName ?? "file"}...`
+          : fileName ?? "No document selected"}
+      </span>
     </section>
   );
 }

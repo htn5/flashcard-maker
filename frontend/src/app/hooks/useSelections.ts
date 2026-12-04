@@ -1,36 +1,95 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { isEditableTarget } from "../lib/dom";
-import { appendNewSelections } from "../lib/selectionParsing";
+import { createSelections, type SourceDocument } from "../lib/selectionParsing";
 import type { TextSelection } from "../types";
+import { useRowHighlight } from "./useRowHighlight";
 import { useWindowKeydown } from "./useWindowKeydown";
 
 /**
  * The list of text selections made in the PDF, plus which of them are
  * highlighted in the side panel (click / shift-click / ctrl-click, and
  * Delete/Backspace to remove the highlighted ones).
+ *
+ * Cmd/Ctrl+Z undoes additions, newest first; Cmd/Ctrl+Shift+Z (or Ctrl+Y)
+ * redoes them. Each text highlight is one step, even when bulk mode turns
+ * it into several entries. Adding something new clears the redo history.
  */
 export function useSelections() {
   const [selections, setSelections] = useState<TextSelection[]>([]);
-  const [highlightedIds, setHighlightedIds] = useState<Set<string>>(
-    new Set()
-  );
-  const lastClickedIndex = useRef<number | null>(null);
+  // One entry per addition, oldest first, holding the ids it created.
+  const [additions, setAdditions] = useState<string[][]>([]);
+  // Additions that were undone, most recently undone last.
+  const [undone, setUndone] = useState<TextSelection[][]>([]);
+  const highlight = useRowHighlight(selections.map((item) => item.selection_id));
 
-  function clearHighlight() {
-    setHighlightedIds(new Set());
-    lastClickedIndex.current = null;
+  function add(
+    entries: string[],
+    pageNumber: number,
+    bbox: number[],
+    document: SourceDocument
+  ) {
+    const added = createSelections(entries, pageNumber, bbox, document);
+
+    if (added.length === 0) return;
+
+    setSelections((previous) => [...previous, ...added]);
+    setAdditions((previous) => [
+      ...previous,
+      added.map((item) => item.selection_id),
+    ]);
+    setUndone([]);
   }
 
-  function reset() {
-    setSelections([]);
-    clearHighlight();
+  /** Removes the most recent addition. Returns false if there was none. */
+  function undo(): boolean {
+    const present = new Set(selections.map((item) => item.selection_id));
+    let remaining = additions;
+
+    while (remaining.length > 0) {
+      const latest = remaining[remaining.length - 1];
+      remaining = remaining.slice(0, -1);
+
+      // Skip additions whose items were already removed by hand.
+      const toRemove = latest.filter((id) => present.has(id));
+
+      if (toRemove.length === 0) continue;
+
+      const removing = new Set(toRemove);
+
+      // Keep the removed items (as they are now, edits included) for redo.
+      setUndone((previous) => [
+        ...previous,
+        selections.filter((item) => removing.has(item.selection_id)),
+      ]);
+      setSelections((previous) =>
+        previous.filter((item) => !removing.has(item.selection_id))
+      );
+      setAdditions(remaining);
+      highlight.clear();
+
+      return true;
+    }
+
+    setAdditions(remaining);
+
+    return false;
   }
 
-  function add(entries: string[], pageNumber: number, bbox: number[]) {
-    setSelections((previous) =>
-      appendNewSelections(previous, entries, pageNumber, bbox)
-    );
+  /** Restores the most recently undone addition. Returns false if none. */
+  function redo(): boolean {
+    if (undone.length === 0) return false;
+
+    const restored = undone[undone.length - 1];
+
+    setSelections((previous) => [...previous, ...restored]);
+    setAdditions((previous) => [
+      ...previous,
+      restored.map((item) => item.selection_id),
+    ]);
+    setUndone(undone.slice(0, -1));
+
+    return true;
   }
 
   function updateText(selectionId: string, text: string) {
@@ -47,73 +106,44 @@ export function useSelections() {
     );
   }
 
-  function handleItemClick(
-    event: React.MouseEvent<HTMLElement>,
-    selectionId: string
-  ) {
-    const clickedIndex = selections.findIndex(
-      (item) => item.selection_id === selectionId
-    );
-
-    if (clickedIndex === -1) return;
-
-    if (event.shiftKey && lastClickedIndex.current !== null) {
-      // Select the full range between the previous item and this one
-      const start = Math.min(lastClickedIndex.current, clickedIndex);
-      const end = Math.max(lastClickedIndex.current, clickedIndex);
-
-      setHighlightedIds((previous) => {
-        const next = new Set(previous);
-
-        for (let i = start; i <= end; i++) {
-          next.add(selections[i].selection_id);
-        }
-
-        return next;
-      });
-    } else if (event.ctrlKey || event.metaKey) {
-      // Ctrl/Cmd-click toggles individual items
-      setHighlightedIds((previous) => {
-        const next = new Set(previous);
-
-        if (next.has(selectionId)) {
-          next.delete(selectionId);
-        } else {
-          next.add(selectionId);
-        }
-
-        return next;
-      });
-
-      lastClickedIndex.current = clickedIndex;
-    } else {
-      // Regular click selects just one item
-      setHighlightedIds(new Set([selectionId]));
-      lastClickedIndex.current = clickedIndex;
-    }
-  }
-
   useWindowKeydown((event) => {
-    if (event.key !== "Delete" && event.key !== "Backspace") return;
-    if (isEditableTarget(event.target)) return;
-    if (highlightedIds.size === 0) return;
+    const key = event.key.toLowerCase();
+    const modifier = (event.metaKey || event.ctrlKey) && !event.altKey;
 
-    event.preventDefault();
+    const isUndo = modifier && key === "z" && !event.shiftKey;
+    // Cmd/Ctrl+Shift+Z everywhere, plus Ctrl+Y as used on Windows.
+    const isRedo =
+      modifier &&
+      ((key === "z" && event.shiftKey) ||
+        (key === "y" && event.ctrlKey && !event.shiftKey));
 
+    // Inside a text field, leave these to the browser's own text undo/redo.
+    if ((isUndo || isRedo) && !isEditableTarget(event.target)) {
+      if (isUndo ? undo() : redo()) event.preventDefault();
+
+      return;
+    }
+  });
+
+  /** Removes every highlighted selection. */
+  function removeHighlighted() {
     setSelections((previous) =>
-      previous.filter((item) => !highlightedIds.has(item.selection_id))
+      previous.filter(
+        (item) => !highlight.highlightedIds.has(item.selection_id)
+      )
     );
 
-    clearHighlight();
-  });
+    highlight.clear();
+  }
 
   return {
     selections,
-    highlightedIds,
+    highlightedIds: highlight.highlightedIds,
+    removeHighlighted,
+    clearHighlight: highlight.clear,
     add,
     updateText,
     remove,
-    handleItemClick,
-    reset,
+    handleItemClick: highlight.handleClick,
   };
 }
