@@ -17,6 +17,8 @@ type Props = {
   /** Adds an empty card below the given one and returns its id. */
   onAddBelow: (id: string) => string;
   onRetranslate: (id: string) => void;
+  /** Shown under the table (the Anki export). */
+  children?: React.ReactNode;
 };
 
 export default function ReviewTable({
@@ -29,6 +31,7 @@ export default function ReviewTable({
   onRemove,
   onAddBelow,
   onRetranslate,
+  children,
 }: Props) {
   const panelRef = useRef<HTMLElement>(null);
 
@@ -182,6 +185,8 @@ export default function ReviewTable({
           );
         })}
       </div>
+
+      {children}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { isPdf, isSupportedFile, SUPPORTED_FORMATS_LABEL } from "../lib/files";
 import { entriesForMode, readPdfSelection } from "../lib/selectionParsing";
 import DocumentPanel from "./DocumentPanel";
 import DropOverlay from "./DropOverlay";
+import AnkiExport from "./AnkiExport";
 import ReviewTable from "./ReviewTable";
 import SelectionPanel from "./SelectionPanel";
 import UploadSection from "./UploadSection";
@@ -241,7 +242,9 @@ export default function PdfViewer() {
             onRemove={vocabulary.remove}
             onAddBelow={vocabulary.insertBlankAfter}
             onRetranslate={vocabulary.retranslate}
-          />
+          >
+            <AnkiExport items={vocabulary.items} />
+          </ReviewTable>
         )}
       </div>
     </main>

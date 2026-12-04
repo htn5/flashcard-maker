@@ -323,8 +323,7 @@ button {
   cursor: help;
 }
 
-.document-hint,
-.review-hint {
+.document-hint {
   margin: -6px 0 14px;
   font-size: 12.5px;
   color: var(--muted);
@@ -467,7 +466,6 @@ button {
 .process-button {
   width: 100%;
   padding: 13px 16px;
-  margin-top: 17px;
   background: var(--accent);
   color: white;
   border: none;
@@ -815,4 +813,57 @@ button {
 
 .selection-item:focus-within {
   outline: none;
+}
+/* ------------------------------
+   Anki export
+------------------------------ */
+
+.anki-export {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e9eee8;
+}
+
+.anki-field {
+  display: flex;
+  flex-direction: column;
+  padding-top: 3px;
+  gap: 4px;
+  color: #5d6b63;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.anki-field select,
+.anki-new-deck {
+  padding: 8px 10px;
+  border: 1px solid #dfe5df;
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+}
+
+.anki-setup {
+  color: #5d6b63;
+  font-size: 13px;
+}
+
+.anki-setup summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.anki-setup ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.anki-error {
+  margin: 0;
+  color: #b3402f;
+  font-size: 13px;
 }
