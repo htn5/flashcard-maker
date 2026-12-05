@@ -106,6 +106,14 @@ export function useSelections() {
     );
   }
 
+  /** Removes the given selections, e.g. once they have been processed. */
+  function removeMany(ids: Set<string>) {
+    setSelections((previous) =>
+      previous.filter((item) => !ids.has(item.selection_id))
+    );
+    highlight.clear();
+  }
+
   useWindowKeydown((event) => {
     const key = event.key.toLowerCase();
     const modifier = (event.metaKey || event.ctrlKey) && !event.altKey;
@@ -140,6 +148,7 @@ export function useSelections() {
     selections,
     highlightedIds: highlight.highlightedIds,
     removeHighlighted,
+    removeMany,
     clearHighlight: highlight.clear,
     add,
     updateText,

@@ -106,7 +106,8 @@ def parse_explicit_entries(
     Parse the explicit markers shared by both selection modes.
 
     Returns entries for "a >< b" (separate Vietnamese entries) and
-    "vi - en" (a Vietnamese-English pair), or None if neither applies.
+    "vi - en" (a Vietnamese-English pair, in either order), or None if
+    neither applies.
     """
     if "><" in text:
         parts = (clean_selection_text(part) for part in text.split("><"))
@@ -119,6 +120,13 @@ def parse_explicit_entries(
         english = clean_selection_text(match.group(2))
 
         if vietnamese and english:
+            # "bread - bánh": the English came first, so flip the pair.
+            if (
+                detect_language(vietnamese) == "en"
+                and detect_language(english) == "vi"
+            ):
+                vietnamese, english = english, vietnamese
+
             return [(vietnamese, english)]
 
     return None

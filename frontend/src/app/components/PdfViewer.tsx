@@ -45,9 +45,6 @@ export default function PdfViewer() {
   const [numPages, setNumPages] = useState(0);
   const [error, setError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  // Selections that already went through Process. Only the rest are sent
-  // next time, so adding words to a reviewed list stays quick.
-  const [processedIds, setProcessedIds] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
 
   const pageOcr = usePageOcr(file, setError);
@@ -139,13 +136,9 @@ export default function PdfViewer() {
     window.getSelection()?.removeAllRanges();
   }
 
-  const pendingSelections = selections.selections.filter(
-    (item) => !processedIds.has(item.selection_id)
-  );
-
   async function handleProcess() {
-    // Snapshot: selections made while this runs are picked up next time.
-    const batch = pendingSelections;
+    // Snapshot: selections made while this runs stay for next time.
+    const batch = selections.selections;
 
     if (batch.length === 0) return;
 
@@ -166,10 +159,8 @@ export default function PdfViewer() {
 
       const merged = vocabulary.addProcessed(items);
 
-      setProcessedIds(
-        (previous) =>
-          new Set([...previous, ...batch.map((item) => item.selection_id)])
-      );
+      // They are in the review list now: clear them from the sidebar.
+      selections.removeMany(new Set(batch.map((item) => item.selection_id)));
       setNotice(
         describeResult(
           merged.added,
@@ -224,8 +215,6 @@ export default function PdfViewer() {
           mode={mode}
           isProcessing={isProcessing}
           onToggleMode={toggleMode}
-          processedIds={processedIds}
-          pendingCount={pendingSelections.length}
           notice={notice}
           onClearHighlight={selections.clearHighlight}
           onItemClick={selections.handleItemClick}

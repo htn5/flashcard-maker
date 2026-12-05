@@ -1,3 +1,5 @@
+import pytest
+
 import unicodedata
 
 from app.models.selection import TextSelection
@@ -243,6 +245,31 @@ def test_bulk_mode_parses_vietnamese_english_pair():
     assert len(vocabulary) == 1
     assert vocabulary[0].vietnamese == "kem"
     assert vocabulary[0].english == "cream"
+    assert unclassified == []
+
+
+@pytest.mark.parametrize("mode", ["individual", "bulk"])
+@pytest.mark.parametrize(
+    "text, vietnamese, english",
+    [
+        ("bánh - bread", "bánh", "bread"),
+        ("bread - bánh", "bánh", "bread"),
+        ("Bread - Bánh mì", "Bánh mì", "Bread"),
+        ("good morning = chào buổi sáng", "chào buổi sáng", "good morning"),
+        ("kem - cream", "kem", "cream"),
+    ],
+)
+def test_pair_works_with_either_language_first(
+    mode, text, vietnamese, english
+):
+    vocabulary, unclassified = process_selections(
+        [make_selection("1", text)],
+        selection_mode=mode,
+    )
+
+    assert [(item.vietnamese, item.english) for item in vocabulary] == [
+        (vietnamese, english)
+    ]
     assert unclassified == []
 
 

@@ -508,12 +508,6 @@ button {
   margin: 6px 0 0;
 }
 
-/* Already processed: the label just gets a check and the accent colour. */
-.selection-page.processed {
-  color: var(--accent-dark);
-  font-weight: 600;
-}
-
 .retranslate-button {
   flex-shrink: 0;
   width: 30px;
@@ -866,4 +860,11 @@ button {
   margin: 0;
   color: #b3402f;
   font-size: 13px;
+}
+
+.selection-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
 }

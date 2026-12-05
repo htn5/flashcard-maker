@@ -11,10 +11,6 @@ type Props = {
   highlightedIds: Set<string>;
   mode: SelectionMode;
   isProcessing: boolean;
-  /** Selections that already went through Process. */
-  processedIds: Set<string>;
-  /** Selections still waiting to be processed. */
-  pendingCount: number;
   /** Result of the last Process, e.g. "3 new cards added". */
   notice: string;
   /** Un-highlights every selection. */
@@ -34,8 +30,6 @@ export default function SelectionPanel({
   highlightedIds,
   mode,
   isProcessing,
-  processedIds,
-  pendingCount,
   notice,
   onClearHighlight,
   onToggleMode,
@@ -69,6 +63,11 @@ export default function SelectionPanel({
         <SelectionModeToggle mode={mode} onToggle={onToggleMode} />
       </div>
 
+      <p className="selection-hint">
+        Tip: put &quot;<strong>-</strong>&quot; between Vietnamese and English, with a space
+        on each side (like <em>xin chào - hello</em>), to pair them.
+      </p>
+
       {selections.length === 0 ? (
         <div className="empty-selections">
           <p>Your selections will appear here.</p>
@@ -94,19 +93,9 @@ export default function SelectionPanel({
                   }
                   aria-label="Edit selected text"
                 />
-                <span
-                  className={`selection-page ${
-                    processedIds.has(item.selection_id) ? "processed" : ""
-                  }`}
-                  title={
-                    processedIds.has(item.selection_id)
-                      ? `Processed: it is in the review list · ${item.document_name}`
-                      : item.document_name
-                  }
-                >
+                <span className="selection-page" title={item.document_name}>
                   {showDocumentNames && `${item.document_name} · `}
                   Page {item.page_number}
-                  {processedIds.has(item.selection_id) && "  ✓"}
                 </span>
                 {(counts.get(duplicateKey(item.text)) ?? 0) > 1 && (
                   <span
@@ -134,15 +123,9 @@ export default function SelectionPanel({
         type="button"
         className="process-button"
         onClick={onProcess}
-        disabled={pendingCount === 0 || isProcessing}
+        disabled={selections.length === 0 || isProcessing}
       >
-        {isProcessing
-          ? "Processing..."
-          : pendingCount === 0
-            ? "Nothing new to process"
-            : processedIds.size > 0
-              ? `Process ${pendingCount} new`
-              : "Process selections"}
+        {isProcessing ? "Processing..." : "Process selections"}
       </button>
 
       {notice && (

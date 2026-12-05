@@ -7,6 +7,109 @@ export type PdfSelection = {
   bbox: number[];
 };
 
+export type TextPiece = {
+  text: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+};
+
+// A gap wider than this share of the text height counts as a space. Word
+// spaces are about a quarter of the height; pieces of one word touch.
+const SPACE_GAP = 0.15;
+
+/**
+ * Joins pieces of text (in reading order) the way they look on the page:
+ * a gap on the same line becomes a space, another line starts a new line.
+ *
+ * The browser's own selection text glues pieces together, because a PDF
+ * text layer positions every piece separately and has no space characters
+ * between them ("the" + "remain" becomes "theremain").
+ */
+export function joinPieces(pieces: TextPiece[]): string {
+  let result = "";
+  let previous: TextPiece | null = null;
+
+  for (const piece of pieces) {
+    if (previous) {
+      const height = Math.min(
+        previous.bottom - previous.top,
+        piece.bottom - piece.top
+      );
+      const overlap =
+        Math.min(previous.bottom, piece.bottom) -
+        Math.max(previous.top, piece.top);
+      const sameLine = height > 0 && overlap / height > 0.5;
+
+      if (!sameLine) {
+        result += "\n";
+      } else if (
+        piece.left - previous.right > SPACE_GAP * height &&
+        !/\s$/.test(result) &&
+        !/^\s/.test(piece.text)
+      ) {
+        result += " ";
+      }
+    }
+
+    result += piece.text;
+    previous = piece;
+  }
+
+  return result;
+}
+
+/**
+ * The selected text, with spaces and line breaks put back from the layout.
+ * Falls back to the browser's text when the page has no text pieces.
+ */
+function selectedText(range: Range, fallback: string): string {
+  const root =
+    range.commonAncestorContainer instanceof Element
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+  const layer = root?.closest(".react-pdf__Page__textContent");
+
+  if (!layer) return fallback;
+
+  const pieces: TextPiece[] = [];
+
+  // Only the innermost spans hold text.
+  for (const span of layer.querySelectorAll("span")) {
+    if (span.children.length > 0 || !range.intersectsNode(span)) continue;
+
+    // Just the part of this span that is inside the selection.
+    const part = document.createRange();
+
+    part.selectNodeContents(span);
+
+    if (part.compareBoundaryPoints(Range.START_TO_START, range) < 0) {
+      part.setStart(range.startContainer, range.startOffset);
+    }
+
+    if (part.compareBoundaryPoints(Range.END_TO_END, range) > 0) {
+      part.setEnd(range.endContainer, range.endOffset);
+    }
+
+    const text = part.toString();
+
+    if (!text) continue;
+
+    const rect = part.getBoundingClientRect();
+
+    pieces.push({
+      text,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+    });
+  }
+
+  return pieces.length > 0 ? joinPieces(pieces) : fallback;
+}
+
 /**
  * Reads the browser's current text selection if it lies inside a
  * react-pdf page. Returns null when there is nothing usable.
@@ -16,11 +119,10 @@ export function readPdfSelection(): PdfSelection | null {
 
   if (!selection || selection.isCollapsed) return null;
 
-  const text = selection.toString();
-
-  if (!text.trim()) return null;
+  if (!selection.toString().trim()) return null;
 
   const range = selection.getRangeAt(0);
+  const text = selectedText(range, selection.toString());
 
   const pageElement = range.startContainer.parentElement?.closest(
     ".react-pdf__Page"
