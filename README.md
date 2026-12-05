@@ -38,11 +38,11 @@ About **5 GB** in total to run everything. The project's own code is about
 | &emsp;`torch` (needed by `underthesea`) | &emsp; 550 MB |
 | &emsp;`cv2` / OpenCV (pulled in by another package) | &emsp; 174 MB |
 | Frontend packages (`node_modules`) | 550 MB |
-| Translation model (`models/vi-en`) | about 280 MB |
+| Translation model (`models/vi-en`) | ~280 MB |
 | LibreOffice (optional, Word files) | 820 MB |
 | Anki (optional, export) | 700 MB |
-| Node.js, uv and a Python runtime | about 150 MB |
-| Tesseract (OCR) | under 100 MB (estimate) |
+| Node.js, uv and a Python runtime | ~150 MB |
+| Tesseract (OCR) | < 100 MB |
 
 Skipping LibreOffice and Anki saves about 1.5 GB (you lose Word support and
 Anki export). The package managers also keep download caches (uv about
