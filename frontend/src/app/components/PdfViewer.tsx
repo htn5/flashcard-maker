@@ -14,6 +14,7 @@ import { isPdf, isSupportedFile, SUPPORTED_FORMATS_LABEL } from "../lib/files";
 import { entriesForMode, readPdfSelection } from "../lib/selectionParsing";
 import DocumentPanel from "./DocumentPanel";
 import DropOverlay from "./DropOverlay";
+import { useLauncherPresence } from "../hooks/useLauncherPresence";
 import AnkiExport from "./AnkiExport";
 import ReviewTable from "./ReviewTable";
 import SelectionPanel from "./SelectionPanel";
@@ -30,6 +31,8 @@ function describeResult(added: number, alreadyInList: number): string {
 }
 
 export default function PdfViewer() {
+  useLauncherPresence();
+
   // The PDF being displayed. For Word documents and images this is the
   // server-converted PDF, so `fileName` keeps the name the user chose.
   const [file, setFile] = useState<File | null>(null);
